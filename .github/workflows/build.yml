@@ -21,4 +21,15 @@ jobs:
     uses: Morii-OS/.github/.github/workflows/build-component.yml@main
     with:
       dependencies: mori-icon-theme mori-toolkit mori-framework
-      packages: common/tests appruntime/tests session/tests cutefish-services/tests tests/battery tests/language tests/nightlight tests/permissions tests/power tests/privacy tests/screenrecorder
+      test-projects: >-
+        common/tests
+        appruntime/tests
+        session/tests
+        cutefish-services/tests
+        tests/battery
+        tests/language
+        tests/nightlight
+        tests/permissions
+        tests/power
+        tests/privacy
+        tests/screenrecorder
