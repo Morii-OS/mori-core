@@ -24,5 +24,8 @@ add_subdirectory(cutefish-services)
 add_subdirectory(vdagentd)
 
 cutefish_add_translations(cutefish-core SOURCES cutefish-services session
-                          DESKTOP_FILES session/cutefish-wayland.desktop)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-wayland.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/wayland-sessions/)
+                          DESKTOP_FILES session/mori-wayland.desktop
+                                      session/cutefish-wayland.desktop)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/mori-wayland.desktop
+              ${CMAKE_CURRENT_BINARY_DIR}/cutefish-wayland.desktop
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/wayland-sessions/)

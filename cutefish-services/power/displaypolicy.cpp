@@ -605,6 +605,10 @@ void DisplayPolicy::updateLidSwitchInhibitor()
                 if (m_lidPresent && !m_lidSleeping)
                     m_lidSwitchInhibitor = *inhibitor;
             },
-            std::string("handle-lid-switch"), std::string("Cutefish"),
-            std::string("Cutefish manages lid power policy"), std::string("block"));
+            // Who holds the inhibitor, as systemd-inhibit lists it, and why. Display text
+            // rather than a key: nothing matches on it, and it is what a person running
+            // `systemd-inhibit` reads to find out which program decided their lid does
+            // something other than logind's default.
+            std::string("handle-lid-switch"), std::string("Mori"),
+            std::string("Mori manages lid power policy"), std::string("block"));
 }
