@@ -207,7 +207,7 @@ void ProcessManager::startAfterCompositorReady()
     // gets a fresh Wayland socketpair over it.
     if (!m_shellConnection->connectToCompositor(m_controlSocket)) {
         CF_WARNING(sessionLog()) << "No compositor control channel; the shell will run without "
-                                    "the private Cutefish protocols";
+                                    "the private Mori protocols";
     }
 
     // Application autostart waits for the existing external services daemon.

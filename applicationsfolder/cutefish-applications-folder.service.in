@@ -1,5 +1,5 @@
 [Unit]
-Description=Cutefish shared Applications folder
+Description=Mori OS shared Applications folder
 
 [Service]
 Type=dbus

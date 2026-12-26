@@ -1,5 +1,5 @@
 [Unit]
-Description=Cutefish SPICE agent: pointer and clipboard for virtual machines
+Description=Mori OS SPICE agent: pointer and clipboard for virtual machines
 ConditionPathExists=/dev/virtio-ports/com.redhat.spice.0
 
 [Service]

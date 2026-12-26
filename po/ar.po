@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cutefish-core\n"
-"Report-Msgid-Bugs-To: https://github.com/cutefishos/cutefish-core/issues\n"
+"Report-Msgid-Bugs-To: https://github.com/Morii-OS/mori-core/issues\n"
 "POT-Creation-Date: 2026-11-22 18:34+0800\n"
 "PO-Revision-Date: 2026-12-06 18:15+0200\n"
 "Last-Translator: Ayman Salem <slayerbuggy9@gmail.com>\n"
@@ -308,9 +308,9 @@ msgid "System"
 msgstr "النظام"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish (Wayland)"
-msgstr "Cutefish (Wayland)"
+msgid "Mori OS (Wayland)"
+msgstr "Mori OS (Wayland)"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish desktop session"
-msgstr "جلسة سطح مكتب Cutefish"
+msgid "Mori OS desktop session"
+msgstr "جلسة سطح مكتب Mori OS"

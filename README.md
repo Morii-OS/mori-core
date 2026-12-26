@@ -25,7 +25,7 @@ sudo make install
 ```
 
 Install `cutefish-compositor` and `cutefish-filemanager` as well, then select
-`Cutefish (Wayland)` in the display manager.
+`Mori OS (Wayland)` in the display manager.
 
 ## License
 
@@ -52,3 +52,7 @@ for how the pieces fit.
 integration, the reusable workflows in
 [`Morii-OS/.github`](https://github.com/Morii-OS/.github), against Mori sources on
 every push and pull request.
+
+**Status.** Mori CI builds it and runs its 31 tests on every push and pull request. Mori publishes no download yet - no APT repository, no signing key of its own, no ISO to install from - so the way to use it is to build it from source.
+
+**Contributing.** [How to send a change](https://github.com/Morii-OS/.github/blob/main/CONTRIBUTING.md) - [build guide](https://github.com/Morii-OS/mori-os/blob/main/docs/building.md) - [where to ask](https://github.com/Morii-OS/.github/blob/main/SUPPORT.md)

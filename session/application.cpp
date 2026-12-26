@@ -91,7 +91,7 @@ Application::Application(int argc, char **argv, base::EventLoop &loop)
     exportSession();
 
     base::CommandLineParser parser;
-    parser.setApplicationDescription("Cutefish Session");
+    parser.setApplicationDescription("Mori OS Session");
     parser.addHelpOption();
 
     parser.process(argc, argv);
@@ -281,7 +281,7 @@ bool Application::syncDBusEnvironment()
 
 // Import systemd user environment.
 // Systemd read ~/.config/environment.d which applies to all systemd user unit.
-// But it won't work if cutefishDE is not started by systemd.
+// But it won't work if the session is not started by systemd.
 void Application::importSystemdEnvironment()
 {
     const auto environment = getSystemdEnvironment();
