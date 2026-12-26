@@ -23,7 +23,7 @@ static std::string gtk3SettingsIniPath()
 void writeGtkSettings(const GtkSettings &gtk)
 {
     const std::string fontName = gtk.fontFamily + ' ' + number(gtk.fontPointSize, 'g', -1);
-    // No Cutefish GTK theme ships; Adwaita's dark variant is what gtk-theme can switch to.
+    // No Mori GTK theme ships; Adwaita's dark variant is what gtk-theme can switch to.
     const std::string gtkTheme = gtk.darkMode ? "Adwaita-dark" : "Adwaita";
     const bool subpixel = gtk.fontAntialias && gtk.fontRgba != "none";
 

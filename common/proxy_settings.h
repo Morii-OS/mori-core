@@ -44,7 +44,7 @@ struct ProxySettings
 
     static ProxySettings load();
     // Writes the mode, the PAC URL and the servers. Ignore hosts and
-    // credentials are left as they are, since nothing in Cutefish edits them.
+    // credentials are left as they are, since nothing in Mori edits them.
     void save() const;
 
     // GIO's reading of the schema: HTTPS falls back to the HTTP proxy, other schemes to SOCKS.
