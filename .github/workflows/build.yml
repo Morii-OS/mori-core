@@ -1,3 +1,13 @@
+# The build recipe is not here. It lives in Morii-OS/.github, so that a fix to
+# how Mori compiles, tests and reports a component lands once and reaches every
+# repository at the same time.
+#
+# It used to call cutefishos/.github, which is another project's recipe building
+# another project's repositories: a green check on a Mori repository proved
+# nothing about Mori's code, and Mori had no way to change what was tested
+# without changing somebody else's repository.
+#
+# dependencies are Morii-OS repositories, built and installed in the order given.
 name: Build
 
 on:
@@ -8,10 +18,18 @@ on:
 
 jobs:
   build:
-    uses: cutefishos/.github/.github/workflows/build.yml@main
+    uses: Morii-OS/.github/.github/workflows/build-component.yml@main
     with:
-      dependencies: icons cutefish-toolkit cutefish-framework
+      dependencies: mori-icon-theme mori-toolkit mori-framework
       test-projects: >-
-        common/tests appruntime/tests session/tests cutefish-services/tests
-        tests/battery tests/language tests/nightlight tests/permissions
-        tests/power tests/privacy tests/screenrecorder
+        common/tests
+        appruntime/tests
+        session/tests
+        cutefish-services/tests
+        tests/battery
+        tests/language
+        tests/nightlight
+        tests/permissions
+        tests/power
+        tests/privacy
+        tests/screenrecorder
