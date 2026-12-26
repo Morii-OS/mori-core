@@ -74,8 +74,15 @@ TEST(Autostart, MoriDesktopNameMigration)
               (Entries {"both", "legacy-only", "mori-only"}));
 
     // A session that exports only the old name still starts the entries written for
-    // it, which is what an upgraded system does until it restarts.
-    EXPECT_EQ(autostartEntries({root.path()}, {"Cutefish"}), (Entries {"legacy-only"}));
+    // it, which is what an upgraded system does until it restarts. The other two entries in
+    // this list say something about, and CI caught the expectation being wrong rather than
+    // the code: OnlyShowIn matches when *any* of the session's names appears in it, so `both`
+    // starts here too, and NotShowIn excludes only when a name is present, so `excluded` —
+    // which says NotShowIn=Mori — starts on a session that has not been renamed yet. That is
+    // the desktop-entry specification, and it is the behaviour the migration relies on: an
+    // entry may name Mori without disappearing from a system that is not yet exporting it.
+    EXPECT_EQ(autostartEntries({root.path()}, {"Cutefish"}),
+              (Entries {"both", "excluded", "legacy-only"}));
 }
 
 TEST(Autostart, tryExec)
