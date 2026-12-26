@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cutefish-core\n"
-"Report-Msgid-Bugs-To: https://github.com/cutefishos\n"
+"Report-Msgid-Bugs-To: https://github.com/Morii-OS/mori-core/issues\n"
 "POT-Creation-Date: 2026-11-22 18:34+0800\n"
 "PO-Revision-Date: 2026-11-29 12:00+0800\n"
 "Last-Translator: \n"
@@ -304,9 +304,9 @@ msgid "System"
 msgstr "Система"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish (Wayland)"
-msgstr "Cutefish (Wayland)"
+msgid "Mori OS (Wayland)"
+msgstr "Mori OS (Wayland)"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish desktop session"
-msgstr "Сеанс стільниці Cutefish"
+msgid "Mori OS desktop session"
+msgstr "Сеанс стільниці Mori OS"
