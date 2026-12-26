@@ -129,11 +129,23 @@ Application::~Application()
 
     // The user manager can outlive the desktop that exported these settings.
     const auto environment = getSystemdEnvironment();
-    if (environment && std::ranges::find(*environment, "XDG_CURRENT_DESKTOP=Cutefish") != environment->end()) {
+    // The desktop names this session exports, in one place. Mori is first: a person
+    // reads the greeter and the session list as Mori OS. Cutefish stays in the
+    // current-desktop list because autostart entries already installed by other
+    // software match on it, and because XDG_CURRENT_DESKTOP is a list by
+    // specification. XDG_SESSION_DESKTOP names the session entry, which is
+    // mori-wayland; DESKTOP_SESSION is the short name of the running desktop.
+    static constexpr const char *kCurrentDesktop = "Mori:Cutefish";
+    static constexpr const char *kSessionName = "mori";
+    static constexpr const char *kSessionId = "mori-wayland";
+    if (environment && std::ranges::find(*environment, kCurrentDesktopAssignment) != environment->end()) {
         std::vector<std::string> args{"--user", "unset-environment"};
-        for (const std::string assignment : {"GSETTINGS_BACKEND=keyfile", "QT_QPA_PLATFORMTHEME=cutefish",
-                                             "QT_QPA_UPDATE_IDLE_TIME=10", "DESKTOP_SESSION=Cutefish",
-                                             "XDG_SESSION_DESKTOP=Cutefish", "XDG_CURRENT_DESKTOP=Cutefish"}) {
+        for (const std::string assignment : {std::string("GSETTINGS_BACKEND=keyfile"),
+                                             std::string("QT_QPA_PLATFORMTHEME=cutefish"),
+                                             std::string("QT_QPA_UPDATE_IDLE_TIME=10"),
+                                             std::string(kDesktopSessionAssignment),
+                                             std::string(kSessionDesktopAssignment),
+                                             std::string(kCurrentDesktopAssignment)}) {
             if (std::ranges::find(*environment, assignment) != environment->end())
                 args.push_back(assignment.substr(0, assignment.find('=')));
         }
@@ -227,9 +239,9 @@ void Application::initEnvironments()
         setenv("XDG_CONFIG_DIRS", "/etc/xdg", 1);
 
     // Environment
-    setenv("DESKTOP_SESSION", "Cutefish", 1);
-    setenv("XDG_CURRENT_DESKTOP", "Cutefish", 1);
-    setenv("XDG_SESSION_DESKTOP", "Cutefish", 1);
+    setenv("DESKTOP_SESSION", kSessionName, 1);
+    setenv("XDG_CURRENT_DESKTOP", kCurrentDesktop, 1);
+    setenv("XDG_SESSION_DESKTOP", kSessionId, 1);
 
     // GLib's plain-text backend: cutefish-services writes the GTK appearance keys into
     // ~/.config/glib-2.0/settings/keyfile, and no dconf daemon is needed.

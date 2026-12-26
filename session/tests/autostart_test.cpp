@@ -53,6 +53,31 @@ TEST(Autostart, filtering)
     EXPECT_TRUE(contains(autostartEntries({root.path()}, {"Other", "KDE"}), "other"));
 }
 
+// The Mori desktop-name migration, as the session actually exports it.
+//
+// Mori OS renames the desktop that autostart entries match on, but an entry written
+// for the inherited name has to keep working: the session exports
+// XDG_CURRENT_DESKTOP=Mori:Cutefish precisely so both spellings resolve, and the
+// session entry declares DesktopNames=Mori;Cutefish;. This is the test for that
+// claim, and it is the reason the old name is left in the list rather than dropped.
+TEST(Autostart, MoriDesktopNameMigration)
+{
+    TemporaryDirectory root(sessiontest::temporaryParent());
+    entry(root.path(), "mori-only", "Exec=mori-only\nOnlyShowIn=Mori;\n");
+    entry(root.path(), "legacy-only", "Exec=legacy-only\nOnlyShowIn=Cutefish;\n");
+    entry(root.path(), "both", "Exec=both\nOnlyShowIn=Mori;Cutefish;\n");
+    entry(root.path(), "excluded", "Exec=excluded\nNotShowIn=Mori;\n");
+    entry(root.path(), "gnome-only", "Exec=gnome-only\nOnlyShowIn=GNOME;\n");
+
+    const std::vector<std::string> exported {"Mori", "Cutefish"};
+    EXPECT_EQ(autostartEntries({root.path()}, exported),
+              (Entries {"both", "legacy-only", "mori-only"}));
+
+    // A session that exports only the old name still starts the entries written for
+    // it, which is what an upgraded system does until it restarts.
+    EXPECT_EQ(autostartEntries({root.path()}, {"Cutefish"}), (Entries {"legacy-only"}));
+}
+
 TEST(Autostart, tryExec)
 {
     TemporaryDirectory root(sessiontest::temporaryParent());

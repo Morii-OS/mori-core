@@ -522,7 +522,10 @@ void ProcessManager::loadAutoStartProcess()
         if (std::filesystem::is_directory(path, error) && std::find(dirs.begin(), dirs.end(), path) == dirs.end())
             dirs.push_back(path);
     }
-    const auto desktops = strings::split(environmentValue("XDG_CURRENT_DESKTOP", "Cutefish"), ':',
+    // The fallback is the list a Mori session exports. An entry started outside the
+    // session, with no XDG_CURRENT_DESKTOP at all, still matches what was written for
+    // either name rather than nothing.
+    const auto desktops = strings::split(environmentValue("XDG_CURRENT_DESKTOP", "Mori:Cutefish"), ':',
                                       strings::SplitBehavior::SkipEmptyParts);
     const auto execList = autostartEntries(dirs, desktops);
 
