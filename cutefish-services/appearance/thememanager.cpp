@@ -3,12 +3,15 @@
 
 #include "thememanager.h"
 #include "fontconfigwriter.h"
+#include "fontweight.h"
 #include "gtksettings.h"
 #include "loginbackground.h"
 #include "scheduledfeature.h"
 #include "wallpapermanager.h"
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 
 #include "common/language_environment.h"
 #include "cutefish/powerprofiles/power_profiles.h"
@@ -18,6 +21,7 @@ using namespace cutefish::base;
 static const std::string s_systemFontName = "Appearance/Font";
 static const std::string s_systemFixedFontName = "Appearance/FixedFont";
 static const std::string s_systemPointFontSize = "Appearance/FontSize";
+static const std::string s_systemFontWeightName = "Appearance/FontWeight";
 
 ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::Connection *system)
     : m_settings(settings)
@@ -61,6 +65,8 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
 
     if (!m_settings.contains(s_systemFontName))
         m_settings.setValue(s_systemFontName, "Inter");
+    if (!m_settings.contains(s_systemFontWeightName))
+        m_settings.setValue(s_systemFontWeightName, cutefish::appearance::kDefaultFontWeight);
     m_settings.sync();
 
     m_powerProfiles = std::make_unique<cutefish::powerprofiles::PowerProfiles>(system);
@@ -112,6 +118,8 @@ bool ThemeManager::publish()
                 {{"fontFamily"}, {}});
     o.addMethod("setSystemFontPointSize", [this](double value) { setSystemFontPointSize(value); },
                 {{"fontSize"}, {}});
+    o.addMethod("setSystemFontWeight", [this](int32_t value) { setSystemFontWeight(value); },
+                {{"fontWeight"}, {}});
     o.addMethod("setWallpaper", [this](const std::string &value) { setWallpaper(value); }, {{"path"}, {}});
     o.addMethod("removeUserWallpaper", [this](const std::string &value) { removeUserWallpaper(value); },
                 {{"path"}, {}});
@@ -143,6 +151,7 @@ bool ThemeManager::publish()
     o.addProperty("systemFont", [this] { return systemFont(); });
     o.addProperty("systemFixedFont", [this] { return systemFixedFont(); });
     o.addProperty("systemFontPointSize", [this] { return systemFontPointSize(); });
+    o.addProperty("systemFontWeight", [this] { return int32_t(systemFontWeight()); });
     o.addProperty("wallpaper", [this] { return wallpaper(); });
     o.addProperty("userWallpapers", [this] { return userWallpapers(); });
     o.addProperty("wallpaperFolders", [this] { return wallpaperFolders(); });
@@ -171,6 +180,7 @@ bool ThemeManager::publish()
     o.addSignal("iconThemeChanged", "");
     o.addSignal("systemFontPointSizeChanged", "");
     o.addSignal("systemFontChanged", "");
+    o.addSignal("systemFontWeightChanged", "");
     o.addSignal("lookChanged", "s");
     return o.publish();
 }
@@ -336,6 +346,22 @@ void ThemeManager::setSystemFixedFont(const std::string &fontFamily)
     updateFontConfig();
 }
 
+int ThemeManager::systemFontWeight()
+{
+    return cutefish::appearance::fitFontWeight(m_settings.intValue(s_systemFontWeightName, cutefish::appearance::kDefaultFontWeight));
+}
+
+void ThemeManager::setSystemFontWeight(int weight)
+{
+    const int fitted = cutefish::appearance::fitFontWeight(weight);
+    if (systemFontWeight() == fitted)
+        return;
+    m_settings.setValue(s_systemFontWeightName, fitted);
+    m_settings.sync();
+    updateGtk3Config();
+    emitSignal("systemFontWeightChanged");
+}
+
 double ThemeManager::systemFontPointSize()
 {
     return m_settings.doubleValue(s_systemPointFontSize, 9);
@@ -414,6 +440,7 @@ void ThemeManager::updateGtk3Config()
     GtkSettings gtk;
     gtk.fontFamily = systemFont();
     gtk.fontPointSize = systemFontPointSize();
+    gtk.fontWeight = systemFontWeight();
 
     const FontConfig font = fontConfig();
     gtk.fontAntialias = font.antialias;

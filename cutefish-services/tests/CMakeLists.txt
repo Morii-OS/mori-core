@@ -15,6 +15,11 @@ target_include_directories(crash-dialog-test PRIVATE ${SERVICES_DIR}/crash)
 target_link_libraries(crash-dialog-test PRIVATE Cutefish::Toolkit GTest::gtest)
 add_test(NAME crash-dialog COMMAND crash-dialog-test)
 
+add_executable(fontweight-test fontweight_test.cpp ${SERVICES_DIR}/appearance/fontweight.cpp)
+target_include_directories(fontweight-test PRIVATE ${SERVICES_DIR}/appearance)
+target_link_libraries(fontweight-test PRIVATE GTest::gtest_main)
+add_test(NAME fontweight COMMAND fontweight-test)
+
 add_executable(coredump-test coredump_test.cpp ${SERVICES_DIR}/crash/coredump.cpp)
 target_include_directories(coredump-test PRIVATE ${SERVICES_DIR}/crash)
 target_link_libraries(coredump-test PRIVATE Cutefish::Toolkit GTest::gtest_main)

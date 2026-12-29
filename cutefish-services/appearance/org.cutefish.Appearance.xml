@@ -30,6 +30,9 @@
     <method name="setSystemFontPointSize">
         <arg name="fontSize" type="d" direction="in"/>
     </method>
+    <method name="setSystemFontWeight">
+        <arg name="fontWeight" type="i" direction="in"/>
+    </method>
     <method name="setWallpaper">
         <arg name="path" type="s" direction="in"/>
     </method>
@@ -79,6 +82,7 @@
     <property name="systemFont" type="s" access="read"/>
     <property name="systemFixedFont" type="s" access="read"/>
     <property name="systemFontPointSize" type="d" access="read"/>
+    <property name="systemFontWeight" type="i" access="read"/>
     <property name="wallpaper" type="s" access="read"/>
     <property name="userWallpapers" type="as" access="read"/>
     <property name="wallpaperFolders" type="as" access="read"/>
@@ -123,6 +127,7 @@
     <signal name="iconThemeChanged"></signal>
     <signal name="systemFontPointSizeChanged"></signal>
     <signal name="systemFontChanged"></signal>
+    <signal name="systemFontWeightChanged"></signal>
     <signal name="lookChanged">
         <arg name="look" type="s"/>
     </signal>

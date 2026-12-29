@@ -26,6 +26,8 @@ add_executable(${TARGET}
     notification.h
     appearance/fontconfigwriter.cpp
     appearance/fontconfigwriter.h
+    appearance/fontweight.cpp
+    appearance/fontweight.h
     appearance/gtksettings.cpp
     appearance/gtksettings.h
     appearance/loginbackground.cpp

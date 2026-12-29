@@ -58,6 +58,13 @@ public:
     std::string systemFixedFont();
     void setSystemFixedFont(const std::string &fontFamily);
 
+    // The weight the desktop's own text is drawn at: one of 400, 500, 600 or 700,
+    // which is what the four faces the user chooses between are. Anything else a
+    // program wrote is fitted to the nearest of them, so a reader never sees a
+    // weight the session does not draw.
+    int systemFontWeight();
+    void setSystemFontWeight(int weight);
+
     double systemFontPointSize();
     void setSystemFontPointSize(double fontSize);
 
