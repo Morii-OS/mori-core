@@ -61,6 +61,11 @@
     <method name="setCursorTheme">
         <arg name="type" type="s" direction="in"/>
     </method>
+    <!-- The pointer theme follows the light or dark mode, and the names below
+         are what the mode resolves to. Off, the theme is whatever was set. -->
+    <method name="setCursorFollowsTheme">
+        <arg name="followsTheme" type="b" direction="in"/>
+    </method>
     <method name="setCursorSize">
         <arg name="type" type="i" direction="in"/>
     </method>
@@ -90,6 +95,7 @@
     <property name="backgroundType" type="i" access="read"/>
     <property name="backgroundColor" type="s" access="read"/>
     <property name="cursorTheme" type="s" access="read"/>
+    <property name="cursorFollowsTheme" type="b" access="read"/>
     <property name="cursorSize" type="i" access="read"/>
     <property name="iconTheme" type="s" access="read"/>
     <property name="look" type="s" access="read"/>
@@ -123,6 +129,7 @@
     <signal name="backgroundTypeChanged"></signal>
     <signal name="backgroundColorChanged"></signal>
     <signal name="cursorThemeChanged"></signal>
+    <signal name="cursorFollowsThemeChanged"></signal>
     <signal name="cursorSizeChanged"></signal>
     <signal name="iconThemeChanged"></signal>
     <signal name="systemFontPointSizeChanged"></signal>

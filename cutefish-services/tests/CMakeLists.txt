@@ -20,6 +20,11 @@ target_include_directories(fontweight-test PRIVATE ${SERVICES_DIR}/appearance)
 target_link_libraries(fontweight-test PRIVATE GTest::gtest_main)
 add_test(NAME fontweight COMMAND fontweight-test)
 
+add_executable(cursortheme-test cursortheme_test.cpp ${SERVICES_DIR}/appearance/cursortheme.cpp)
+target_include_directories(cursortheme-test PRIVATE ${SERVICES_DIR}/appearance)
+target_link_libraries(cursortheme-test PRIVATE GTest::gtest_main)
+add_test(NAME cursortheme COMMAND cursortheme-test)
+
 add_executable(coredump-test coredump_test.cpp ${SERVICES_DIR}/crash/coredump.cpp)
 target_include_directories(coredump-test PRIVATE ${SERVICES_DIR}/crash)
 target_link_libraries(coredump-test PRIVATE Cutefish::Toolkit GTest::gtest_main)

@@ -90,6 +90,12 @@ public:
     std::string cursorTheme() const;
     void setCursorTheme(const std::string &theme);
 
+    // Whether the pointer theme is the one the light or dark mode calls for, or
+    // whatever the user named. Mori ships one drawing in two tones, so a session
+    // that follows the mode swaps the pointer with everything else.
+    bool cursorFollowsTheme() const;
+    void setCursorFollowsTheme(bool follows);
+
     int cursorSize() const;
     void setCursorSize(int size);
 
@@ -112,6 +118,10 @@ public:
     cutefish::base::Signal<> changed;
 
 private:
+    // Writes the pointer theme the mode calls for, while the session follows it;
+    // a no-op on the stored name when it does not.
+    void applyCursorThemeForMode();
+
     FontConfig fontConfig();
     template<typename... Args>
     void emitSignal(const std::string &name, const Args &...args);
@@ -133,6 +143,7 @@ private:
     int m_accentColor = 0;
 
     std::string m_cursorTheme;
+    bool m_cursorFollowsTheme = true;
     int m_cursorSize = 24;
 
     std::string m_iconTheme;
