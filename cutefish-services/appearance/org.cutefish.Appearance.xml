@@ -30,8 +30,20 @@
     <method name="setSystemFontPointSize">
         <arg name="fontSize" type="d" direction="in"/>
     </method>
+    <method name="setSystemFontWeight">
+        <arg name="fontWeight" type="i" direction="in"/>
+    </method>
     <method name="setWallpaper">
         <arg name="path" type="s" direction="in"/>
+    </method>
+    <!-- One of the shipped wallpaper designs, named by mori-wallpapers' catalogue. Picking a
+         design rather than a file is what lets the desktop's picture turn with its tone: the
+         concept is the decision, and -light and -dark are two drawings of it. -->
+    <method name="setWallpaperConcept">
+        <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="wallpaperConcepts">
+        <arg name="concepts" type="a(sssss)" direction="out"/>
     </method>
     <method name="removeUserWallpaper">
         <arg name="path" type="s" direction="in"/>
@@ -58,6 +70,11 @@
     <method name="setCursorTheme">
         <arg name="type" type="s" direction="in"/>
     </method>
+    <!-- The pointer theme follows the light or dark mode, and the names below
+         are what the mode resolves to. Off, the theme is whatever was set. -->
+    <method name="setCursorFollowsTheme">
+        <arg name="followsTheme" type="b" direction="in"/>
+    </method>
     <method name="setCursorSize">
         <arg name="type" type="i" direction="in"/>
     </method>
@@ -79,13 +96,16 @@
     <property name="systemFont" type="s" access="read"/>
     <property name="systemFixedFont" type="s" access="read"/>
     <property name="systemFontPointSize" type="d" access="read"/>
+    <property name="systemFontWeight" type="i" access="read"/>
     <property name="wallpaper" type="s" access="read"/>
+    <property name="wallpaperConcept" type="s" access="read"/>
     <property name="userWallpapers" type="as" access="read"/>
     <property name="wallpaperFolders" type="as" access="read"/>
     <property name="accentColor" type="i" access="read"/>
     <property name="backgroundType" type="i" access="read"/>
     <property name="backgroundColor" type="s" access="read"/>
     <property name="cursorTheme" type="s" access="read"/>
+    <property name="cursorFollowsTheme" type="b" access="read"/>
     <property name="cursorSize" type="i" access="read"/>
     <property name="iconTheme" type="s" access="read"/>
     <property name="look" type="s" access="read"/>
@@ -97,6 +117,9 @@
         <arg type="i"/>
     </signal>
     <signal name="wallpaperChanged">
+        <arg type="s"/>
+    </signal>
+    <signal name="wallpaperConceptChanged">
         <arg type="s"/>
     </signal>
     <signal name="userWallpapersChanged"></signal>
@@ -119,10 +142,12 @@
     <signal name="backgroundTypeChanged"></signal>
     <signal name="backgroundColorChanged"></signal>
     <signal name="cursorThemeChanged"></signal>
+    <signal name="cursorFollowsThemeChanged"></signal>
     <signal name="cursorSizeChanged"></signal>
     <signal name="iconThemeChanged"></signal>
     <signal name="systemFontPointSizeChanged"></signal>
     <signal name="systemFontChanged"></signal>
+    <signal name="systemFontWeightChanged"></signal>
     <signal name="lookChanged">
         <arg name="look" type="s"/>
     </signal>

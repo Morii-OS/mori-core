@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "thememanager.h"
+#include "cursortheme.h"
 #include "fontconfigwriter.h"
+#include "fontweight.h"
 #include "gtksettings.h"
 #include "loginbackground.h"
 #include "scheduledfeature.h"
 #include "wallpapermanager.h"
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 
 #include "common/language_environment.h"
 #include "cutefish/powerprofiles/power_profiles.h"
@@ -18,6 +22,7 @@ using namespace cutefish::base;
 static const std::string s_systemFontName = "Appearance/Font";
 static const std::string s_systemFixedFontName = "Appearance/FixedFont";
 static const std::string s_systemPointFontSize = "Appearance/FontSize";
+static const std::string s_systemFontWeightName = "Appearance/FontWeight";
 
 ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::Connection *system)
     : m_settings(settings)
@@ -28,6 +33,9 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
     WallpaperManager &wallpapers = *m_wallpaperManager;
     m_subscriptions.push_back(wallpapers.wallpaperChanged.connect([this](const std::string &path) {
         emitSignal("wallpaperChanged", path);
+    }));
+    m_subscriptions.push_back(wallpapers.wallpaperConceptChanged.connect([this](const std::string &id) {
+        emitSignal("wallpaperConceptChanged", id);
     }));
     m_subscriptions.push_back(wallpapers.userWallpapersChanged.connect([this] {
         emitSignal("userWallpapersChanged");
@@ -50,6 +58,13 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
     m_reduceTransparency = m_settings.boolValue("Appearance/ReduceTransparency", false);
     m_coloredWindowControls = m_settings.boolValue("Appearance/ColoredWindowControls", false);
     m_accentColor = int(m_settings.intValue("Appearance/AccentColor", 0));
+    // A session that never named a pointer follows the mode; one that did keeps
+    // what it was configured with, so an existing configuration is not moved.
+    m_cursorFollowsTheme = m_settings.boolValue("Appearance/CursorFollowsTheme",
+                                                !m_settings.contains("Appearance/CursorTheme"));
+    // What is stored is only a starting point: once the dark-mode schedule has
+    // answered, applyCursorThemeForMode() writes the tone that mode wants, which
+    // happens before this object is on the bus and anything can read it.
     m_cursorTheme = m_settings.stringValue("Appearance/CursorTheme", "default");
     m_cursorSize = int(m_settings.intValue("Appearance/CursorSize", 24));
     m_iconTheme = m_settings.stringValue("Appearance/IconTheme", "Cutefish");
@@ -61,6 +76,8 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
 
     if (!m_settings.contains(s_systemFontName))
         m_settings.setValue(s_systemFontName, "Inter");
+    if (!m_settings.contains(s_systemFontWeightName))
+        m_settings.setValue(s_systemFontWeightName, cutefish::appearance::kDefaultFontWeight);
     m_settings.sync();
 
     m_powerProfiles = std::make_unique<cutefish::powerprofiles::PowerProfiles>(system);
@@ -76,11 +93,22 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
     m_subscriptions.push_back(m_darkMode->enabledChanged.connect([this](bool darkMode) {
         updateGtk3Config();
         emitSignal("darkModeChanged", darkMode);
+        applyCursorThemeForMode();
+        // The pointer and the wallpaper are the two things Mori ships in two tones on purpose, so
+        // the mode hands to both. A wallpaper set to a shipped design moves to that design's other
+        // half; a photograph or a user's own picture stays exactly where it was put.
+        m_wallpaperManager->setDarkMode(darkMode);
     }));
     m_subscriptions.push_back(m_darkMode->scheduleChanged.connect([this](int schedule) {
         emitSignal("darkModeScheduleChanged", int32_t(schedule));
     }));
     m_darkMode->start();
+
+    // Before anything reads the pointer theme, give it the one the mode wants.
+    applyCursorThemeForMode();
+    // The same for the background, and for the same reason: the stored path was written in whatever
+    // tone the session was in when it was chosen, and the first thing a reader asks is already right.
+    m_wallpaperManager->setDarkMode(m_darkMode->enabled());
 
     // Update fontconfig after login.
     updateFontConfig();
@@ -112,7 +140,12 @@ bool ThemeManager::publish()
                 {{"fontFamily"}, {}});
     o.addMethod("setSystemFontPointSize", [this](double value) { setSystemFontPointSize(value); },
                 {{"fontSize"}, {}});
+    o.addMethod("setSystemFontWeight", [this](int32_t value) { setSystemFontWeight(value); },
+                {{"fontWeight"}, {}});
     o.addMethod("setWallpaper", [this](const std::string &value) { setWallpaper(value); }, {{"path"}, {}});
+    o.addMethod("setWallpaperConcept", [this](const std::string &value) { setWallpaperConcept(value); },
+                {{"id"}, {}});
+    o.addMethod("wallpaperConcepts", [this] { return wallpaperConcepts(); }, {{}, {"concepts"}});
     o.addMethod("removeUserWallpaper", [this](const std::string &value) { removeUserWallpaper(value); },
                 {{"path"}, {}});
     o.addMethod("addWallpaperFolder", [this](const std::string &value) { addWallpaperFolder(value); },
@@ -126,6 +159,8 @@ bool ThemeManager::publish()
                 {{"color"}, {}});
     o.addMethod("setBackgroundType", [this](int32_t value) { setBackgroundType(value); }, {{"type"}, {}});
     o.addMethod("setCursorTheme", [this](const std::string &value) { setCursorTheme(value); }, {{"type"}, {}});
+    o.addMethod("setCursorFollowsTheme", [this](bool value) { setCursorFollowsTheme(value); },
+                {{"followsTheme"}, {}});
     o.addMethod("setCursorSize", [this](int32_t value) { setCursorSize(value); }, {{"type"}, {}});
     o.addMethod("setIconTheme", [this](const std::string &value) { setIconTheme(value); }, {{"type"}, {}});
     o.addMethod("setFontRendering",
@@ -143,13 +178,16 @@ bool ThemeManager::publish()
     o.addProperty("systemFont", [this] { return systemFont(); });
     o.addProperty("systemFixedFont", [this] { return systemFixedFont(); });
     o.addProperty("systemFontPointSize", [this] { return systemFontPointSize(); });
+    o.addProperty("systemFontWeight", [this] { return int32_t(systemFontWeight()); });
     o.addProperty("wallpaper", [this] { return wallpaper(); });
+    o.addProperty("wallpaperConcept", [this] { return wallpaperConcept(); });
     o.addProperty("userWallpapers", [this] { return userWallpapers(); });
     o.addProperty("wallpaperFolders", [this] { return wallpaperFolders(); });
     o.addProperty("accentColor", [this] { return int32_t(accentColor()); });
     o.addProperty("backgroundType", [this] { return int32_t(backgroundType()); });
     o.addProperty("backgroundColor", [this] { return backgroundColor(); });
     o.addProperty("cursorTheme", [this] { return cursorTheme(); });
+    o.addProperty("cursorFollowsTheme", [this] { return cursorFollowsTheme(); });
     o.addProperty("cursorSize", [this] { return int32_t(cursorSize()); });
     o.addProperty("iconTheme", [this] { return iconTheme(); });
     o.addProperty("look", [this] { return look(); });
@@ -157,6 +195,7 @@ bool ThemeManager::publish()
     o.addSignal("darkModeChanged", "b");
     o.addSignal("darkModeScheduleChanged", "i");
     o.addSignal("wallpaperChanged", "s");
+    o.addSignal("wallpaperConceptChanged", "s");
     o.addSignal("userWallpapersChanged", "");
     o.addSignal("wallpaperFoldersChanged", "");
     o.addSignal("wallpaperFolderImagesChanged", "s");
@@ -167,10 +206,12 @@ bool ThemeManager::publish()
     o.addSignal("backgroundTypeChanged", "");
     o.addSignal("backgroundColorChanged", "");
     o.addSignal("cursorThemeChanged", "");
+    o.addSignal("cursorFollowsThemeChanged", "");
     o.addSignal("cursorSizeChanged", "");
     o.addSignal("iconThemeChanged", "");
     o.addSignal("systemFontPointSizeChanged", "");
     o.addSignal("systemFontChanged", "");
+    o.addSignal("systemFontWeightChanged", "");
     o.addSignal("lookChanged", "s");
     return o.publish();
 }
@@ -292,6 +333,33 @@ void ThemeManager::setCursorTheme(const std::string &theme)
     }
 }
 
+void ThemeManager::applyCursorThemeForMode()
+{
+    // Not following answers with the stored name, so this is one call either way;
+    // setting what is already set does nothing. Where mori-icon-theme is not
+    // installed the name answers to nothing and every loader falls back through
+    // index.theme's Inherits, which costs a shape rather than a pointer.
+    setCursorTheme(cutefish::appearance::resolvedCursorTheme(m_cursorFollowsTheme, isDarkMode(),
+                                                             m_cursorTheme));
+}
+
+bool ThemeManager::cursorFollowsTheme() const
+{
+    return m_cursorFollowsTheme;
+}
+
+void ThemeManager::setCursorFollowsTheme(bool follows)
+{
+    if (m_cursorFollowsTheme == follows)
+        return;
+    m_cursorFollowsTheme = follows;
+    write("CursorFollowsTheme", m_cursorFollowsTheme);
+    emitSignal("cursorFollowsThemeChanged");
+    // Turning it on takes the pointer up to what the mode wants; turning it off
+    // leaves the theme where it is, so the user has something to change.
+    applyCursorThemeForMode();
+}
+
 int ThemeManager::cursorSize() const
 {
     return m_cursorSize;
@@ -336,6 +404,22 @@ void ThemeManager::setSystemFixedFont(const std::string &fontFamily)
     updateFontConfig();
 }
 
+int ThemeManager::systemFontWeight()
+{
+    return cutefish::appearance::fitFontWeight(m_settings.intValue(s_systemFontWeightName, cutefish::appearance::kDefaultFontWeight));
+}
+
+void ThemeManager::setSystemFontWeight(int weight)
+{
+    const int fitted = cutefish::appearance::fitFontWeight(weight);
+    if (systemFontWeight() == fitted)
+        return;
+    m_settings.setValue(s_systemFontWeightName, fitted);
+    m_settings.sync();
+    updateGtk3Config();
+    emitSignal("systemFontWeightChanged");
+}
+
 double ThemeManager::systemFontPointSize()
 {
     return m_settings.doubleValue(s_systemPointFontSize, 9);
@@ -357,6 +441,25 @@ std::string ThemeManager::wallpaper()
 void ThemeManager::setWallpaper(const std::string &path)
 {
     m_wallpaperManager->setWallpaper(path);
+}
+
+std::string ThemeManager::wallpaperConcept()
+{
+    return m_wallpaperManager->wallpaperConcept();
+}
+
+void ThemeManager::setWallpaperConcept(const std::string &id)
+{
+    m_wallpaperManager->setWallpaperConcept(id);
+}
+
+std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>>
+ThemeManager::wallpaperConcepts()
+{
+    std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>> concepts;
+    for (const WallpaperConcept &design : m_wallpaperManager->wallpaperConcepts())
+        concepts.emplace_back(design.id, design.title, design.note, design.light, design.dark);
+    return concepts;
 }
 
 std::vector<std::string> ThemeManager::userWallpapers() const
@@ -414,6 +517,7 @@ void ThemeManager::updateGtk3Config()
     GtkSettings gtk;
     gtk.fontFamily = systemFont();
     gtk.fontPointSize = systemFontPointSize();
+    gtk.fontWeight = systemFontWeight();
 
     const FontConfig font = fontConfig();
     gtk.fontAntialias = font.antialias;

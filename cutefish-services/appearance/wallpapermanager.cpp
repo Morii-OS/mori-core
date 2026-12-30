@@ -6,6 +6,7 @@
 
 #include "base/file.h"
 #include "base/hash.h"
+#include "base/json.h"
 #include "base/paths.h"
 #include "base/strings.h"
 
@@ -57,18 +58,23 @@ static void removeAll(std::vector<std::string> &list, const std::string &value)
     std::erase(list, value);
 }
 
-static std::vector<std::string> systemWallpaperDirectories()
+// The directories the desktop's own wallpapers are installed into, for a set of data directories.
+// The list is an argument rather than a call to paths::dataDirectories() because the catalogue of
+// shipped designs is read from these same directories, and a check that a file is one of them has to
+// be answered against the same list - otherwise a test pointing the service at a fixture root would
+// import its own fixtures as user wallpapers.
+static std::vector<std::string> systemWallpaperDirectories(const std::vector<std::string> &dataPaths)
 {
     std::vector<std::string> directories;
-    for (const std::string &dataPath : paths::dataDirectories())
+    for (const std::string &dataPath : dataPaths)
         directories.push_back(absolutePath(dataPath) + "/backgrounds/cutefishos");
     return directories;
 }
 
-static bool isSystemWallpaper(const std::string &path)
+bool WallpaperManager::isSystemWallpaper(const std::string &path) const
 {
     const std::string wallpaperPath = absolutePath(path);
-    for (const std::string &directory : systemWallpaperDirectories()) {
+    for (const std::string &directory : m_wallpaperDirectories) {
         if (startsWith(wallpaperPath, directory + '/'))
             return true;
     }
@@ -170,7 +176,7 @@ static std::string copyWallpaperInto(const std::string &path, const std::string 
 }
 
 // A wallpaper that ships with the system is already where it belongs.
-static std::string importUserWallpaper(const std::string &path)
+std::string WallpaperManager::importUserWallpaper(const std::string &path) const
 {
     if (isSystemWallpaper(path))
         return path;
@@ -178,10 +184,88 @@ static std::string importUserWallpaper(const std::string &path)
     return copyWallpaperInto(path, userWallpaperDirectory());
 }
 
-WallpaperManager::WallpaperManager(Settings &settings)
+// The concept catalogue: metadata/wallpapers.json from mori-wallpapers, installed beside the
+// rasters it names. A concept is registered only when both of its halves are on disk, because a
+// pair with one file missing is a wallpaper that silently stops turning with the theme - which is
+// worse than not offering it, since nothing else would say so.
+void WallpaperManager::loadConcepts()
+{
+    m_concepts.clear();
+
+    for (const std::string &directory : m_wallpaperDirectories) {
+        const std::optional<std::string> text = file::read(directory + "/wallpapers.json");
+        if (!text)
+            continue;
+
+        const std::optional<json::Value> parsed = json::Value::parse(*text);
+        if (!parsed || !parsed->isObject())
+            continue;
+
+        for (const json::Value &entry : (*parsed)["concepts"].toArray()) {
+            const json::Value &files = entry["files"];
+            const std::string id = entry["id"].toString();
+            const std::string light = files["light"].toString();
+            const std::string dark = files["dark"].toString();
+            // A name with a separator in it is not a catalogue entry, and a concept already
+            // registered from another data directory is not registered twice.
+            if (id.empty() || light.find('/') != std::string::npos || dark.find('/') != std::string::npos
+                || findConcept(id))
+                continue;
+
+            // 'concept' is a keyword since C++20, so the local carries the older word for it.
+            WallpaperConcept design {id, entry["title"].toString(id), entry["note"].toString(),
+                                     directory + '/' + light, directory + '/' + dark};
+            if (!isFile(design.light) || !isFile(design.dark))
+                continue;
+
+            m_concepts.push_back(std::move(design));
+        }
+    }
+}
+
+const WallpaperConcept *WallpaperManager::findConcept(const std::string &id) const
+{
+    for (const WallpaperConcept &design : m_concepts) {
+        if (design.id == id)
+            return &design;
+    }
+    return nullptr;
+}
+
+const WallpaperConcept *WallpaperManager::conceptOfFile(const std::string &path) const
+{
+    if (path.empty())
+        return nullptr;
+
+    const std::string file = absolutePath(path);
+    for (const WallpaperConcept &design : m_concepts) {
+        if (design.light == file || design.dark == file)
+            return &design;
+    }
+    return nullptr;
+}
+
+WallpaperManager::WallpaperManager(Settings &settings, const std::vector<std::string> &dataDirectories)
     : m_settings(settings)
+    , m_wallpaperDirectories(systemWallpaperDirectories(dataDirectories.empty() ? paths::dataDirectories()
+                                                                                : dataDirectories))
 {
     m_wallpaperPath = m_settings.stringValue("Appearance/Wallpaper", "/usr/share/backgrounds/cutefishos/default.jpg");
+    loadConcepts();
+    // The recorded design is trusted only as far as the files still standing. An update that
+    // renamed a concept leaves the picture on the wall and drops the identity with it, rather than
+    // leaving a setting that points at nothing and a desktop that changes for no reason.
+    m_wallpaperConcept = m_settings.stringValue("Appearance/WallpaperConcept");
+    if (!findConcept(m_wallpaperConcept))
+        m_wallpaperConcept.clear();
+    if (m_wallpaperConcept.empty()) {
+        if (const WallpaperConcept *design = conceptOfFile(m_wallpaperPath))
+            m_wallpaperConcept = design->id;
+    }
+    // The design is the truth and the file is derived from it, so the stored path is corrected here
+    // rather than left as whatever tone the session was in when it was written. ThemeManager pushes
+    // the real mode straight after, and a session that has not decided yet reads as light.
+    applyConcept();
     // A folder stays in the list even when its source is gone: what the list
     // shows is the copy taken when the folder was added.
     for (const std::string &folder : m_settings.stringListValue("Appearance/WallpaperFolders")) {
@@ -236,6 +320,14 @@ std::string WallpaperManager::wallpaper() const
 
 void WallpaperManager::setWallpaper(const std::string &path)
 {
+    // Picking either half of a shipped design picks the design. The file named here may be the
+    // dark one while the desktop is in light mode, and the answer is not to show a dark picture in
+    // a light session but to record the choice and show the half this session is in.
+    if (const WallpaperConcept *design = conceptOfFile(path)) {
+        setWallpaperConcept(design->id);
+        return;
+    }
+
     const std::string wallpaperPath =
             isManagedFolderWallpaper(path) ? absolutePath(path) : importUserWallpaper(path);
     if (exists(wallpaperPath) && isManagedUserWallpaper(wallpaperPath)
@@ -245,11 +337,68 @@ void WallpaperManager::setWallpaper(const std::string &path)
         userWallpapersChanged.emit();
     }
 
+    if (!m_wallpaperConcept.empty()) {
+        m_wallpaperConcept.clear();
+        write("WallpaperConcept", m_wallpaperConcept);
+        wallpaperConceptChanged.emit(m_wallpaperConcept);
+    }
+
     if (m_wallpaperPath != wallpaperPath) {
         m_wallpaperPath = wallpaperPath;
         write("Wallpaper", wallpaperPath);
         wallpaperChanged.emit(wallpaperPath);
     }
+}
+
+std::string WallpaperManager::wallpaperConcept() const
+{
+    return m_wallpaperConcept;
+}
+
+void WallpaperManager::setWallpaperConcept(const std::string &id)
+{
+    const WallpaperConcept *design = id.empty() ? nullptr : findConcept(id);
+    if (!id.empty() && !design)
+        return;
+
+    if (m_wallpaperConcept != id) {
+        m_wallpaperConcept = design ? design->id : std::string();
+        write("WallpaperConcept", m_wallpaperConcept);
+        wallpaperConceptChanged.emit(m_wallpaperConcept);
+    }
+
+    applyConcept();
+}
+
+std::vector<WallpaperConcept> WallpaperManager::wallpaperConcepts() const
+{
+    return m_concepts;
+}
+
+void WallpaperManager::setDarkMode(bool darkMode)
+{
+    if (m_darkMode == darkMode)
+        return;
+
+    m_darkMode = darkMode;
+    applyConcept();
+}
+
+// The half this tone calls for, if there is one. A concept whose file went missing with an update
+// leaves the desktop alone: the other half is still a better answer than a black panel.
+void WallpaperManager::applyConcept()
+{
+    const WallpaperConcept *design = findConcept(m_wallpaperConcept);
+    if (!design)
+        return;
+
+    const std::string &path = m_darkMode ? design->dark : design->light;
+    if (!isFile(path) || m_wallpaperPath == path)
+        return;
+
+    m_wallpaperPath = path;
+    write("Wallpaper", m_wallpaperPath);
+    wallpaperChanged.emit(m_wallpaperPath);
 }
 
 std::vector<std::string> WallpaperManager::userWallpapers() const
@@ -283,7 +432,7 @@ void WallpaperManager::removeUserWallpaper(const std::string &path)
     }
 
     if (replacement.empty()) {
-        for (const std::string &directory : systemWallpaperDirectories()) {
+        for (const std::string &directory : m_wallpaperDirectories) {
             const std::vector<std::string> wallpapers = imagesIn(directory);
             if (!wallpapers.empty()) {
                 replacement = wallpapers.front();

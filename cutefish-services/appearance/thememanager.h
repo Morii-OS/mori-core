@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "base/dbus.h"
@@ -58,11 +59,25 @@ public:
     std::string systemFixedFont();
     void setSystemFixedFont(const std::string &fontFamily);
 
+    // The weight the desktop's own text is drawn at: one of 400, 500, 600 or 700,
+    // which is what the four faces the user chooses between are. Anything else a
+    // program wrote is fitted to the nearest of them, so a reader never sees a
+    // weight the session does not draw.
+    int systemFontWeight();
+    void setSystemFontWeight(int weight);
+
     double systemFontPointSize();
     void setSystemFontPointSize(double fontSize);
 
     std::string wallpaper();
     void setWallpaper(const std::string &path);
+    // The shipped design the wallpaper is a half of, empty for anything else. Selecting one of
+    // these is what makes the desktop's picture turn with its tone.
+    std::string wallpaperConcept();
+    void setWallpaperConcept(const std::string &id);
+    // id, title, note, the light file and the dark file, in catalogue order.
+    std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>>
+    wallpaperConcepts();
     std::vector<std::string> userWallpapers() const;
     void removeUserWallpaper(const std::string &path);
 
@@ -82,6 +97,12 @@ public:
 
     std::string cursorTheme() const;
     void setCursorTheme(const std::string &theme);
+
+    // Whether the pointer theme is the one the light or dark mode calls for, or
+    // whatever the user named. Mori ships one drawing in two tones, so a session
+    // that follows the mode swaps the pointer with everything else.
+    bool cursorFollowsTheme() const;
+    void setCursorFollowsTheme(bool follows);
 
     int cursorSize() const;
     void setCursorSize(int size);
@@ -105,6 +126,10 @@ public:
     cutefish::base::Signal<> changed;
 
 private:
+    // Writes the pointer theme the mode calls for, while the session follows it;
+    // a no-op on the stored name when it does not.
+    void applyCursorThemeForMode();
+
     FontConfig fontConfig();
     template<typename... Args>
     void emitSignal(const std::string &name, const Args &...args);
@@ -126,6 +151,7 @@ private:
     int m_accentColor = 0;
 
     std::string m_cursorTheme;
+    bool m_cursorFollowsTheme = true;
     int m_cursorSize = 24;
 
     std::string m_iconTheme;
