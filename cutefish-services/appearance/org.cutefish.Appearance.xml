@@ -36,6 +36,15 @@
     <method name="setWallpaper">
         <arg name="path" type="s" direction="in"/>
     </method>
+    <!-- One of the shipped wallpaper designs, named by mori-wallpapers' catalogue. Picking a
+         design rather than a file is what lets the desktop's picture turn with its tone: the
+         concept is the decision, and -light and -dark are two drawings of it. -->
+    <method name="setWallpaperConcept">
+        <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="wallpaperConcepts">
+        <arg name="concepts" type="a(sssss)" direction="out"/>
+    </method>
     <method name="removeUserWallpaper">
         <arg name="path" type="s" direction="in"/>
     </method>
@@ -89,6 +98,7 @@
     <property name="systemFontPointSize" type="d" access="read"/>
     <property name="systemFontWeight" type="i" access="read"/>
     <property name="wallpaper" type="s" access="read"/>
+    <property name="wallpaperConcept" type="s" access="read"/>
     <property name="userWallpapers" type="as" access="read"/>
     <property name="wallpaperFolders" type="as" access="read"/>
     <property name="accentColor" type="i" access="read"/>
@@ -107,6 +117,9 @@
         <arg type="i"/>
     </signal>
     <signal name="wallpaperChanged">
+        <arg type="s"/>
+    </signal>
+    <signal name="wallpaperConceptChanged">
         <arg type="s"/>
     </signal>
     <signal name="userWallpapersChanged"></signal>

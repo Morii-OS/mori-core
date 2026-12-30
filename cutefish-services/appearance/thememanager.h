@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "base/dbus.h"
@@ -70,6 +71,13 @@ public:
 
     std::string wallpaper();
     void setWallpaper(const std::string &path);
+    // The shipped design the wallpaper is a half of, empty for anything else. Selecting one of
+    // these is what makes the desktop's picture turn with its tone.
+    std::string wallpaperConcept();
+    void setWallpaperConcept(const std::string &id);
+    // id, title, note, the light file and the dark file, in catalogue order.
+    std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>>
+    wallpaperConcepts();
     std::vector<std::string> userWallpapers() const;
     void removeUserWallpaper(const std::string &path);
 

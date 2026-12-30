@@ -34,6 +34,9 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
     m_subscriptions.push_back(wallpapers.wallpaperChanged.connect([this](const std::string &path) {
         emitSignal("wallpaperChanged", path);
     }));
+    m_subscriptions.push_back(wallpapers.wallpaperConceptChanged.connect([this](const std::string &id) {
+        emitSignal("wallpaperConceptChanged", id);
+    }));
     m_subscriptions.push_back(wallpapers.userWallpapersChanged.connect([this] {
         emitSignal("userWallpapersChanged");
     }));
@@ -91,6 +94,10 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
         updateGtk3Config();
         emitSignal("darkModeChanged", darkMode);
         applyCursorThemeForMode();
+        // The pointer and the wallpaper are the two things Mori ships in two tones on purpose, so
+        // the mode hands to both. A wallpaper set to a shipped design moves to that design's other
+        // half; a photograph or a user's own picture stays exactly where it was put.
+        m_wallpaperManager->setDarkMode(darkMode);
     }));
     m_subscriptions.push_back(m_darkMode->scheduleChanged.connect([this](int schedule) {
         emitSignal("darkModeScheduleChanged", int32_t(schedule));
@@ -99,6 +106,9 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
 
     // Before anything reads the pointer theme, give it the one the mode wants.
     applyCursorThemeForMode();
+    // The same for the background, and for the same reason: the stored path was written in whatever
+    // tone the session was in when it was chosen, and the first thing a reader asks is already right.
+    m_wallpaperManager->setDarkMode(m_darkMode->enabled());
 
     // Update fontconfig after login.
     updateFontConfig();
@@ -133,6 +143,9 @@ bool ThemeManager::publish()
     o.addMethod("setSystemFontWeight", [this](int32_t value) { setSystemFontWeight(value); },
                 {{"fontWeight"}, {}});
     o.addMethod("setWallpaper", [this](const std::string &value) { setWallpaper(value); }, {{"path"}, {}});
+    o.addMethod("setWallpaperConcept", [this](const std::string &value) { setWallpaperConcept(value); },
+                {{"id"}, {}});
+    o.addMethod("wallpaperConcepts", [this] { return wallpaperConcepts(); }, {{}, {"concepts"}});
     o.addMethod("removeUserWallpaper", [this](const std::string &value) { removeUserWallpaper(value); },
                 {{"path"}, {}});
     o.addMethod("addWallpaperFolder", [this](const std::string &value) { addWallpaperFolder(value); },
@@ -167,6 +180,7 @@ bool ThemeManager::publish()
     o.addProperty("systemFontPointSize", [this] { return systemFontPointSize(); });
     o.addProperty("systemFontWeight", [this] { return int32_t(systemFontWeight()); });
     o.addProperty("wallpaper", [this] { return wallpaper(); });
+    o.addProperty("wallpaperConcept", [this] { return wallpaperConcept(); });
     o.addProperty("userWallpapers", [this] { return userWallpapers(); });
     o.addProperty("wallpaperFolders", [this] { return wallpaperFolders(); });
     o.addProperty("accentColor", [this] { return int32_t(accentColor()); });
@@ -181,6 +195,7 @@ bool ThemeManager::publish()
     o.addSignal("darkModeChanged", "b");
     o.addSignal("darkModeScheduleChanged", "i");
     o.addSignal("wallpaperChanged", "s");
+    o.addSignal("wallpaperConceptChanged", "s");
     o.addSignal("userWallpapersChanged", "");
     o.addSignal("wallpaperFoldersChanged", "");
     o.addSignal("wallpaperFolderImagesChanged", "s");
@@ -426,6 +441,25 @@ std::string ThemeManager::wallpaper()
 void ThemeManager::setWallpaper(const std::string &path)
 {
     m_wallpaperManager->setWallpaper(path);
+}
+
+std::string ThemeManager::wallpaperConcept()
+{
+    return m_wallpaperManager->wallpaperConcept();
+}
+
+void ThemeManager::setWallpaperConcept(const std::string &id)
+{
+    m_wallpaperManager->setWallpaperConcept(id);
+}
+
+std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>>
+ThemeManager::wallpaperConcepts()
+{
+    std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>> concepts;
+    for (const WallpaperConcept &design : m_wallpaperManager->wallpaperConcepts())
+        concepts.emplace_back(design.id, design.title, design.note, design.light, design.dark);
+    return concepts;
 }
 
 std::vector<std::string> ThemeManager::userWallpapers() const

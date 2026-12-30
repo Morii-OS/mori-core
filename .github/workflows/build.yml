@@ -33,3 +33,4 @@ jobs:
         tests/power
         tests/privacy
         tests/screenrecorder
+        tests/wallpaper
