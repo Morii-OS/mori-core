@@ -9,27 +9,35 @@
 #include "base/strings.h"
 
 #include "fontconfig_template.h"
+#include "uifont.h"
 
 using namespace cutefish::base;
 using namespace cutefish::base::strings;
 
 // Every family name fontconfig knows, localized names included.
-static std::set<std::string> fontFamilies()
+const std::set<std::string> &knownFontFamilies()
 {
-    std::set<std::string> families;
-    FcPattern *pattern = FcPatternCreate();
-    FcObjectSet *objects = FcObjectSetBuild(FC_FAMILY, nullptr);
-    FcFontSet *fonts = FcFontList(nullptr, pattern, objects);
-    if (fonts) {
-        for (int i = 0; i < fonts->nfont; ++i) {
-            FcChar8 *family = nullptr;
-            for (int n = 0; FcPatternGetString(fonts->fonts[i], FC_FAMILY, n, &family) == FcResultMatch; ++n)
-                families.insert(reinterpret_cast<const char *>(family));
+    // Read once. FcFontList walks the whole font database, and the answer only changes when a
+    // font is installed or removed - which is a reason to start a new session, not to re-scan
+    // the disk every time something asks what the interface should be drawn in.
+    static const std::set<std::string> families = [] {
+        std::set<std::string> found;
+        FcPattern *pattern = FcPatternCreate();
+        FcObjectSet *objects = FcObjectSetBuild(FC_FAMILY, nullptr);
+        FcFontSet *fonts = FcFontList(nullptr, pattern, objects);
+        if (fonts) {
+            for (int i = 0; i < fonts->nfont; ++i) {
+                FcChar8 *family = nullptr;
+                for (int n = 0; FcPatternGetString(fonts->fonts[i], FC_FAMILY, n, &family) == FcResultMatch; ++n)
+                    found.insert(reinterpret_cast<const char *>(family));
+            }
+            FcFontSetDestroy(fonts);
         }
-        FcFontSetDestroy(fonts);
-    }
-    FcObjectSetDestroy(objects);
-    FcPatternDestroy(pattern);
+        FcObjectSetDestroy(objects);
+        FcPatternDestroy(pattern);
+        return found;
+    }();
+
     return families;
 }
 
@@ -66,11 +74,12 @@ static std::string arguments(std::string_view text, const std::vector<std::strin
 
 void writeFontConfig(const FontConfig &config)
 {
-    const std::set<std::string> families = fontFamilies();
+    const std::set<std::string> &families = knownFontFamilies();
+    // The family the person named is written when it is installed; when it is not - a face
+    // removed by an upgrade, a name typed into a config file - Mori's own preference order
+    // picks the nearest one that is, so SF Pro takes over the moment it is on the machine.
     const std::string familyFont = families.contains(config.family) ? config.family
-            : families.contains("Inter")                           ? std::string("Inter")
-            : families.contains("Noto Sans")                       ? std::string("Noto Sans")
-                                                                   : std::string("DejaVu Sans");
+                                                                     : cutefish::appearance::preferredUiFont(families);
     const std::string fixedFont = families.contains(config.fixedFamily) ? config.fixedFamily
             : families.contains("Noto Sans Mono")                       ? std::string("Noto Sans Mono")
                                                                         : std::string("DejaVu Sans Mono");

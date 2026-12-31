@@ -26,9 +26,10 @@ and it carries the four weights the design needs, which is why the weight settin
 is a number rather than a family-specific name.
 
 - Debian package: `fonts-inter` (Recommends of the desktop metapackage).
-- System-wide default: `56-cutefish-sans.conf`, which prepends Inter to `sans-serif`
-  for the login screen and for programs outside a session.
-- Per-session default: `Appearance/Font` in the appearance service, also Inter.
+- System-wide default: `56-cutefish-sans.conf`, which prepends Mori's preferred faces to
+  `sans-serif` for the login screen and for programs outside a session.
+- Per-session default: `Appearance/Font` in the appearance service, resolved from the same
+  preference order the moment it is first read - see the next section.
 - Fixed pitch: `Appearance/FixedFont`, Noto Mono, under the same OFL.
 
 Nothing here is a hard dependency on the file being present. If Inter is not installed,
@@ -36,13 +37,40 @@ fontconfig's own `sans-serif` default answers instead and the desktop draws its 
 whatever the distribution maps that to; the appearance service never writes a family it
 cannot find, and Settings lists only families fontconfig actually knows.
 
-## Choosing SF Pro anyway
+## The preference order, and SF Pro when it is there
 
-A user who has licensed and installed SF Pro on their own machine can select it in
-**Settings ▸ Appearance ▸ Fonts**: the family list is whatever fontconfig reports, so a
-locally installed face appears in it and works. Mori stores the name and asks fontconfig
-for it - it does not fetch, bundle or require the font, and a system without it simply
-shows the next family in fontconfig's order.
+SF Pro is the face the interface is drawn to, so **Mori asks for it first**. It is named and
+never shipped: the Apple Font License permits the fonts on Apple's own platforms and forbids
+redistributing them, and a Debian desktop is neither a redistribution-friendly archive nor
+one of Apple's platforms.
+
+The order lives in one place, `appearance/uifont.h`:
+
+```
+SF Pro, SF Pro Text, Inter, Noto Sans, DejaVu Sans
+```
+
+The first name fontconfig has faces for is the family Mori uses, and it is used everywhere
+the same way:
+
+- the family a session starts with (`ThemeManager::systemFont`, and the value written into
+  the service's file when nobody has chosen one),
+- the family written into `~/.config/fontconfig/conf.d/99-cutefish.conf` when the stored one
+  has gone missing (`fontconfigwriter.cpp`),
+- the families `56-cutefish-sans.conf` offers to `sans-serif` for the login screen and for
+  programs started outside a session.
+
+So a machine whose owner has licensed and installed SF Pro draws in SF Pro from the login
+screen onward without anyone opening Settings, and a machine that has not - which is every
+Mori system out of the box, because Mori ships no SF Pro file and points at no download -
+draws in Inter. **There is nothing to install to get Mori working**; SF Pro is an addition,
+not a requirement.
+
+A person who has installed SF Pro and wants the interface in it without waiting for a new
+configuration can also pick it in **Settings ▸ Appearance ▸ Fonts**: the family list is
+whatever fontconfig reports, so a locally installed face appears in it and works. Mori stores
+the name and asks fontconfig for it - it does not fetch, bundle or require the font, and a
+system without it simply shows the next family in fontconfig's order.
 
 ## The weights
 

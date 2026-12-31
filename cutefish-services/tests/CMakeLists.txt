@@ -20,6 +20,11 @@ target_include_directories(fontweight-test PRIVATE ${SERVICES_DIR}/appearance)
 target_link_libraries(fontweight-test PRIVATE GTest::gtest_main)
 add_test(NAME fontweight COMMAND fontweight-test)
 
+add_executable(uifont-test uifont_test.cpp ${SERVICES_DIR}/appearance/uifont.cpp)
+target_include_directories(uifont-test PRIVATE ${SERVICES_DIR}/appearance)
+target_link_libraries(uifont-test PRIVATE GTest::gtest_main)
+add_test(NAME uifont COMMAND uifont-test)
+
 add_executable(cursortheme-test cursortheme_test.cpp ${SERVICES_DIR}/appearance/cursortheme.cpp)
 target_include_directories(cursortheme-test PRIVATE ${SERVICES_DIR}/appearance)
 target_link_libraries(cursortheme-test PRIVATE GTest::gtest_main)

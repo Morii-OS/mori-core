@@ -8,6 +8,7 @@
 #include "gtksettings.h"
 #include "loginbackground.h"
 #include "scheduledfeature.h"
+#include "uifont.h"
 #include "wallpapermanager.h"
 
 #include <algorithm>
@@ -75,7 +76,8 @@ ThemeManager::ThemeManager(Settings &settings, dbus::Connection *session, dbus::
         m_settings.setValue(s_systemFixedFontName, "Noto Mono");
 
     if (!m_settings.contains(s_systemFontName))
-        m_settings.setValue(s_systemFontName, "Inter");
+        m_settings.setValue(s_systemFontName,
+                            cutefish::appearance::preferredUiFont(knownFontFamilies()));
     if (!m_settings.contains(s_systemFontWeightName))
         m_settings.setValue(s_systemFontWeightName, cutefish::appearance::kDefaultFontWeight);
     m_settings.sync();
@@ -378,7 +380,11 @@ void ThemeManager::setCursorSize(int size)
 
 std::string ThemeManager::systemFont()
 {
-    return m_settings.stringValue(s_systemFontName, "Inter");
+    // Nothing stored is not the same as nothing chosen: the answer is Mori's preference order
+    // for this machine, so a system that has SF Pro draws in SF Pro without anyone having to
+    // pick it, and one that has not draws in Inter.
+    return m_settings.stringValue(s_systemFontName,
+                                 cutefish::appearance::preferredUiFont(knownFontFamilies()));
 }
 
 void ThemeManager::setSystemFont(const std::string &fontFamily)
