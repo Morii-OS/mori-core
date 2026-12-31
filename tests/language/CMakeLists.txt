@@ -17,6 +17,7 @@ configure_file(${SERVICE_DIR}/appearance/fontconfig_template.h.in ${CMAKE_CURREN
 add_executable(language_service_test language_service_test.cpp
     ${SERVICE_DIR}/locale/language.cpp
     ${SERVICE_DIR}/appearance/fontconfigwriter.cpp
+    ${SERVICE_DIR}/appearance/uifont.cpp
     ${SERVICE_DIR}/notification.cpp)
 target_include_directories(language_service_test PRIVATE ${SERVICE_DIR} ${CORE_DIR} ${CMAKE_CURRENT_BINARY_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/..)
