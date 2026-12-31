@@ -36,6 +36,8 @@ add_executable(${TARGET}
     appearance/loginbackground.h
     appearance/thememanager.cpp
     appearance/thememanager.h
+    appearance/uifont.cpp
+    appearance/uifont.h
     appearance/wallpapermanager.cpp
     appearance/wallpapermanager.h
     battery/battery.cpp
