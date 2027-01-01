@@ -3,8 +3,10 @@
 ## The design
 
 Mori's interface is drawn to the shape of Apple's SF Pro: a humanist sans at 9 pt,
-four UI weights - Regular 400, Medium 500, Semibold 600, Bold 700 - body text at the
-lightest of them, and titles, controls and section names stepped up from there.
+four UI weights - Regular 400, Medium 500, Semibold 600, Bold 700 - ordinary interface
+text at Semibold, and Bold reserved for the words that have to stand out from it.
+Semibold is what a session starts on: at the sizes Mori uses, 400 goes thin against a
+light panel, and a step up from it still has somewhere to go.
 
 ## The licence, and what it rules out
 
