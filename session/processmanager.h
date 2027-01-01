@@ -54,6 +54,10 @@ public:
 
 private:
     void leave();
+    // The session ends because the compositor is gone: its applications are
+    // ended first, so that none of them outlives the session holding a bus name
+    // the next session needs. `code` is what the session exits with.
+    void endAfterCompositorLoss(int code);
     // The rest of endSession once the applications are gone or the moment
     // given them is over: the compositor outlives them.
     void finishEnding(bool behindLoginScreen);
@@ -90,6 +94,9 @@ private:
     bool m_desktopStarted = false;
     bool m_loggingOut = false;
     bool m_ending = false;
+    // What the session exits with: 0 for an ending the person asked for, the
+    // compositor's own status when the compositor is what ended it.
+    int m_exitCode = 0;
     std::string m_waylandSocket;
     std::string m_controlSocket;
     std::map<std::string, std::unique_ptr<cutefish::base::Process>> m_coreProcesses;

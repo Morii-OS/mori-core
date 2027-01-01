@@ -150,8 +150,7 @@ void ProcessManager::start()
     // A compositor that dies takes the graphical session with it: there is no
     // display left to run on.
     m_compositorProcess->onExited = [this](int code) {
-        stopShellAndDaemons();
-        base::EventLoop::current()->quit(code);
+        endAfterCompositorLoss(code);
     };
     m_compositorProcess->start(kCompositor, m_waylandSocket, m_controlSocket, 15000,
                                m_xwaylandEnvironment->readinessFile());
@@ -340,6 +339,19 @@ void ProcessManager::notifyEndingStopped(Ending ending, const std::string &outco
     bus->send(notify);
 }
 
+// The display is gone and the session goes with it. What it must not do is
+// leave its applications behind: they run in scopes of the user manager, out of
+// this process's reach, so a helper started from autostart that keeps holding
+// its bus name is what makes the *next* session fail to own its own interfaces.
+// Ending them is what a logout already does; here nothing waits for the login
+// screen, because there is no display to hand over anyway.
+void ProcessManager::endAfterCompositorLoss(int code)
+{
+    CF_WARNING(sessionLog()) << "The compositor is gone; ending the session with it, code" << code;
+    m_exitCode = code;
+    endSession(false);
+}
+
 void ProcessManager::leave()
 {
     m_loggingOut = true;
@@ -420,7 +432,7 @@ void ProcessManager::stopSessionProcesses(bool behindLoginScreen)
     // screen it stays until that one's own replaces it.
     m_exitTimer.onTimeout = [this] {
         m_compositorProcess->stop();
-        base::EventLoop::current()->quit(0);
+        base::EventLoop::current()->quit(m_exitCode);
     };
     m_exitTimer.start(behindLoginScreen ? 1000ms : 0ms);
 }
