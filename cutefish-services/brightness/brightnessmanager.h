@@ -13,14 +13,26 @@
 #include "base/dbus.h"
 #include "base/timer.h"
 
+// The tree the displays are read from. A machine reads sysfs, and that is what these hold by
+// default; a test hands in a directory of its own so that the scan, the write and the watch are
+// the ones being exercised when there is no panel in front of anyone. Nothing else passes it.
+struct BrightnessRoots
+{
+    std::string backlight {"/sys/class/backlight/"};
+    std::string drm {"/sys/class/drm/"};
+};
+
 class BrightnessManager
 {
 public:
     // How long a backlight takes to reach a new value.
     static constexpr std::chrono::milliseconds DefaultFade{250};
 
+    using Roots = BrightnessRoots;
+
     explicit BrightnessManager(cutefish::base::dbus::Connection *session,
-                               cutefish::base::dbus::Connection *system);
+                               cutefish::base::dbus::Connection *system,
+                               const Roots &roots = {});
     ~BrightnessManager();
 
     BrightnessManager(const BrightnessManager &) = delete;
@@ -65,6 +77,8 @@ private:
     };
 
     void rescan(bool retry = false);
+    // The file a backlight's value is read from and written through.
+    std::string brightnessFile(const std::string &backlight) const;
     std::vector<Display> scanBacklights(const std::vector<std::string> &connected) const;
     std::vector<DdcDisplay> ddcCandidates(const std::vector<std::string> &connected,
                                           const std::vector<Display> &backlights) const;
@@ -89,6 +103,7 @@ private:
 
     cutefish::base::dbus::Connection *m_session;
     cutefish::base::dbus::Connection *m_system;
+    Roots m_roots;
     std::unique_ptr<cutefish::base::dbus::Object> m_object;
     cutefish::base::dbus::Match m_displayStateChanged;
     int m_inotify = -1;
