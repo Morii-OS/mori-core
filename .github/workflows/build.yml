@@ -27,6 +27,7 @@ jobs:
         session/tests
         cutefish-services/tests
         tests/battery
+        tests/brightness
         tests/language
         tests/nightlight
         tests/permissions

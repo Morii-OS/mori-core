@@ -19,9 +19,6 @@ using namespace cutefish::base;
 using namespace cutefish::base::strings;
 namespace fs = std::filesystem;
 
-static const std::string BacklightDir = "/sys/class/backlight/";
-static const std::string DrmDir = "/sys/class/drm/";
-
 static constexpr std::chrono::milliseconds kFadeFrameInterval = 16ms;
 
 // A monitor does not answer DDC/CI while its link comes up, as when the session
@@ -47,11 +44,6 @@ static std::string readSysfs(const std::string &path)
 static int toInt(const std::string &text)
 {
     return toNumber<int>(text).value_or(0);
-}
-
-static std::string brightnessFile(const std::string &backlight)
-{
-    return BacklightDir + backlight + "/brightness";
 }
 
 // The entries of a directory that are directories or links to them, sorted by name.
@@ -83,13 +75,13 @@ static bool exists(const std::string &path)
 }
 
 // Connected DRM connectors, e.g. "card0-eDP-1".
-static std::vector<std::string> connectedConnectors()
+static std::vector<std::string> connectedConnectors(const BrightnessManager::Roots &roots)
 {
     std::vector<std::string> result;
-    for (const std::string &entry : subdirectories(DrmDir)) {
+    for (const std::string &entry : subdirectories(roots.drm)) {
         if (!startsWith(entry, "card") || entry.find('-', 4) == std::string::npos)
             continue;
-        if (readSysfs(DrmDir + entry + "/status") == "connected")
+        if (readSysfs(roots.drm + entry + "/status") == "connected")
             result.push_back(entry);
     }
     return result;
@@ -101,9 +93,9 @@ static bool isInternalConnector(const std::string &connector)
     return type == "eDP" || type == "LVDS" || type == "DSI";
 }
 
-static bool isInvertedDdcMonitor(const std::string &connector)
+static bool isInvertedDdcMonitor(const BrightnessManager::Roots &roots, const std::string &connector)
 {
-    const auto edid = file::read(DrmDir + connector + "/edid");
+    const auto edid = file::read(roots.drm + connector + "/edid");
     if (!edid || edid->size() < 12)
         return false;
 
@@ -149,13 +141,21 @@ static bool contains(const std::vector<std::string> &list, const std::string &va
     return std::find(list.begin(), list.end(), value) != list.end();
 }
 
-BrightnessManager::BrightnessManager(dbus::Connection *session, dbus::Connection *system)
+BrightnessManager::BrightnessManager(dbus::Connection *session, dbus::Connection *system, const Roots &roots)
     : m_session(session)
     , m_system(system)
+    , m_roots(roots)
     , m_ddcWorker([this](uint64_t generation, const std::vector<DdcDisplay> &displays) {
         handleDdcProbed(generation, displays);
     })
 {
+    // A root is a directory, and every path below is built by joining onto it. A caller that
+    // left the separator off would otherwise read "/tmp/xcard0" and find nothing.
+    if (!m_roots.backlight.empty() && m_roots.backlight.back() != '/')
+        m_roots.backlight.push_back('/');
+    if (!m_roots.drm.empty() && m_roots.drm.back() != '/')
+        m_roots.drm.push_back('/');
+
     m_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     if (m_inotify >= 0) {
         m_inotifyWatch = EventLoop::current()->watch(m_inotify, EPOLLIN, [this](uint32_t) {
@@ -363,13 +363,18 @@ void BrightnessManager::handleBacklightWritten(const std::string &device)
     }
 }
 
+std::string BrightnessManager::brightnessFile(const std::string &backlight) const
+{
+    return m_roots.backlight + backlight + "/brightness";
+}
+
 void BrightnessManager::rescan(bool retry)
 {
     if (!retry)
         m_retries = 0;
     m_retryTimer.stop();
     ++m_generation;
-    const std::vector<std::string> connected = connectedConnectors();
+    const std::vector<std::string> connected = connectedConnectors(m_roots);
     const std::vector<Display> backlights = scanBacklights(connected);
 
     std::vector<DdcDisplay> candidates = ddcCandidates(connected, backlights);
@@ -409,8 +414,8 @@ BrightnessManager::scanBacklights(const std::vector<std::string> &connected) con
 
     // Firmware and platform interfaces carry no connector link; they drive the internal panel.
     std::map<std::string, std::pair<int, Display>> best;
-    for (const std::string &name : subdirectories(BacklightDir)) {
-        const std::string path = BacklightDir + name;
+    for (const std::string &name : subdirectories(m_roots.backlight)) {
+        const std::string path = m_roots.backlight + name;
         Display display;
         display.kind = Kind::Backlight;
         display.device = name;
@@ -419,7 +424,7 @@ BrightnessManager::scanBacklights(const std::vector<std::string> &connected) con
             continue;
 
         const std::string parent = canonicalName(path + "/device");
-        const bool attached = !parent.empty() && exists(DrmDir + parent) && startsWith(parent, "card");
+        const bool attached = !parent.empty() && exists(m_roots.drm + parent) && startsWith(parent, "card");
         if (attached)
             display.connector = parent;
         else if (!internal.empty())
@@ -458,7 +463,7 @@ std::vector<DdcDisplay> BrightnessManager::ddcCandidates(const std::vector<std::
             continue;
 
         // HDMI/DVI/VGA link their DDC adapter; DP exposes an AUX-backed i2c child.
-        const std::string path = DrmDir + connector;
+        const std::string path = m_roots.drm + connector;
         std::string bus = canonicalName(path + "/ddc");
         if (!startsWith(bus, "i2c-")) {
             bus.clear();
@@ -495,7 +500,7 @@ void BrightnessManager::handleDdcProbed(uint64_t generation, const std::vector<D
         Display display;
         display.connector = entry.connector;
         display.kind = Kind::Ddc;
-        display.inverted = isInvertedDdcMonitor(entry.connector);
+        display.inverted = isInvertedDdcMonitor(m_roots, entry.connector);
         display.device = entry.device;
         display.maximum = entry.maximum;
         display.raw = display.inverted
