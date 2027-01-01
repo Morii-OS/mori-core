@@ -96,6 +96,10 @@ public:
         write("drm/" + connector + "/status", status);
     }
 
+    // The directory the panel's value is written through, handed to the logind fake so that a
+    // write it accepts lands in the tree the manager then reads back.
+    std::string backlightDir() const { return (m_root / "backlight").string(); }
+
     void removeBacklights() { fs::remove_all(m_root / "backlight"); }
 
     // A second connector with a panel of its own, at a different scale.
@@ -105,6 +109,13 @@ public:
         addBacklight(connector, backlight, maximum, value);
     }
 
+    // A backlight with no connector link at all, which is what a firmware or platform interface
+    // looks like: it drives the machine's own panel, whichever connector that turns out to be.
+    void addBacklightWithoutLink(const std::string &backlight, int maximum, int value)
+    {
+        addBacklight("", backlight, maximum, value, false);
+    }
+
 private:
     void addConnector(const std::string &connector)
     {
@@ -112,17 +123,21 @@ private:
         write("drm/" + connector + "/status", "connected");
     }
 
-    void addBacklight(const std::string &connector, const std::string &backlight, int maximum, int value)
+    void addBacklight(const std::string &connector, const std::string &backlight, int maximum,
+                      int value, bool withLink = true)
     {
         fs::create_directories(m_root / "backlight" / backlight);
         write("backlight/" + backlight + "/max_brightness", std::to_string(maximum));
         write("backlight/" + backlight + "/brightness", std::to_string(value));
         write("backlight/" + backlight + "/type", "platform");
+        if (!withLink)
+            return;
         // The link a real backlight carries to the connector it belongs to, relative in the way
-        // sysfs writes it, because the manager resolves it rather than reading the name.
+        // sysfs writes it - two levels up out of backlight/<name>, because a link is read from the
+        // directory it sits in - and resolved by the manager rather than parsed from a name.
         std::error_code ignored;
-        fs::create_directory_symlink("../drm/" + connector, m_root / "backlight" / backlight / "device",
-                                     ignored);
+        fs::create_directory_symlink("../../drm/" + connector,
+                                     m_root / "backlight" / backlight / "device", ignored);
     }
 
     void write(const std::string &relative, const std::string &text)
@@ -211,6 +226,12 @@ public:
     // Writes that logind turns down - an inhibited session, a device it does not know.
     void refuseWrites(bool refuse) { m_refuse = refuse; }
 
+    // What logind does with an accepted value: it writes the panel's own file. A fake that only
+    // recorded the call would leave the panel holding its old value, and the manager - which
+    // reads the panel back rather than trusting its own request - would then be right to report
+    // the old value, and the test would be measuring the fake instead of the code.
+    void writesBacklightsTo(const std::string &directory) { m_backlightRoot = directory; }
+
     void askPublished()
     {
         run([this] {
@@ -276,6 +297,10 @@ private:
             m_recorder.update([type, device, raw](Log &log) {
                 log.writes.push_back(Write {type, device, raw});
             });
+            if (!m_refuse && !m_backlightRoot.empty()) {
+                std::ofstream file(m_backlightRoot + "/" + device + "/brightness");
+                file << raw << '\n';
+            }
             if (m_refuse) {
                 call.replyError("org.freedesktop.login1.OperationInProgress", "The operation was refused");
                 return;
@@ -294,6 +319,7 @@ private:
     std::vector<std::unique_ptr<dbus::PendingCall>> m_pending;
     Recorder m_recorder;
     std::atomic<bool> m_refuse {false};
+    std::string m_backlightRoot;
 };
 
 class BrightnessTest : public testing::Test
@@ -302,6 +328,11 @@ protected:
     EventLoop loop;
     Services services;
     BacklightTree tree;
+
+    BrightnessTest()
+    {
+        services.writesBacklightsTo(tree.backlightDir());
+    }
 
     std::unique_ptr<BrightnessManager> start(const BrightnessManager::Roots &roots)
     {
@@ -410,6 +441,23 @@ TEST_F(BrightnessTest, AMachineWithoutABacklightIsOfferedNoSlider)
     manager->setValue(40, 0ms);
     testsupport::wait(loop, 200ms);
     EXPECT_TRUE(services.writes().empty());
+}
+
+TEST_F(BrightnessTest, ABacklightWithNoConnectorLinkDrivesTheMachinesOwnPanel)
+{
+    BacklightTree firmware;
+    // Replace the linked backlight with one that carries no link at all.
+    fs::remove_all(firmware.backlightDir() + "/mori_bl0");
+    firmware.addBacklightWithoutLink("acpi_video0", 100, 25);
+    auto manager = start(firmware.roots());
+    EXPECT_TRUE(manager->brightnessEnabled());
+    EXPECT_EQ(manager->displays(), (std::vector<std::string> {"card0-eDP-1"}));
+    EXPECT_EQ(manager->brightness(), 25);
+
+    manager->setDisplayBrightness("card0-eDP-1", 60, 0ms);
+    ASSERT_TRUE(until([&] { return !services.writes().empty(); }));
+    EXPECT_EQ(services.writes().front().device, "acpi_video0");
+    EXPECT_EQ(services.writes().front().raw, 60u);
 }
 
 TEST_F(BrightnessTest, AConnectorThatIsNotConnectedIsNotADisplay)
