@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Reion Wong <reionwong@gmail.com>
 // SPDX-License-Identifier: BSD-3-Clause
 
+#include <algorithm>
 #include <gtest/gtest.h>
 
 #include "../appearance/fontweight.h"
@@ -10,8 +11,8 @@ using cutefish::appearance::pangoFontWeight;
 
 // The setting is a number because the numbers are what both SF Pro and Inter - the
 // face Mori ships, see FONTS.md - answer to. Four of them, in order, and the desktop
-// starts on the lightest: a session that had no opinion has drawn its text at 400
-// since the beginning, and a first boot must not look different.
+// starts on Semibold: the weight Mori's interface is drawn at, and the one that keeps
+// a small label legible on a light panel. Regular stays offered.
 TEST(FontWeight, OffersTheFourUiWeights)
 {
     ASSERT_EQ(4u, cutefish::appearance::kFontWeights.size());
@@ -19,7 +20,12 @@ TEST(FontWeight, OffersTheFourUiWeights)
     EXPECT_EQ(500, cutefish::appearance::kFontWeights[1]);
     EXPECT_EQ(600, cutefish::appearance::kFontWeights[2]);
     EXPECT_EQ(700, cutefish::appearance::kFontWeights[3]);
-    EXPECT_EQ(400, cutefish::appearance::kDefaultFontWeight);
+    EXPECT_EQ(600, cutefish::appearance::kDefaultFontWeight);
+    // The default is one of the weights the session can apply, so a first boot
+    // needs nothing fitted.
+    EXPECT_NE(std::find(cutefish::appearance::kFontWeights.begin(), cutefish::appearance::kFontWeights.end(),
+                        cutefish::appearance::kDefaultFontWeight),
+              cutefish::appearance::kFontWeights.end());
 }
 
 TEST(FontWeight, TheFourWeightsPassThrough)

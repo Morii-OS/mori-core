@@ -9,7 +9,7 @@ struct GtkSettings
     double fontPointSize = 9;
     // The desktop's text weight: 400, 500, 600 or 700. Pango names three of them,
     // and 400 is the name a font description leaves out.
-    int fontWeight = 400;
+    int fontWeight = 600;
     // fontconfig's values, as written by writeFontConfig().
     bool fontAntialias = true;
     std::string fontHintStyle = "hintfull";
